@@ -1,0 +1,6 @@
+@UPI_reciept_validator_HostAddress = http://localhost:5072
+
+GET {{UPI_reciept_validator_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
