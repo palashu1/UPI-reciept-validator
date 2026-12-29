@@ -7,6 +7,8 @@ using SixLabors.ImageSharp.Formats.Jpeg;
 using SixLabors.ImageSharp.PixelFormats;
 using Tesseract;
 using UPI_reciept_validator.DTO;
+using System.Diagnostics;
+using System.Runtime.InteropServices;
 
 namespace UPI_reciept_validator.Services
 {
@@ -220,6 +222,13 @@ namespace UPI_reciept_validator.Services
 
         private string ExtractTextFromImage(byte[] imageBytes)
         {
+            // Linux (Render Docker) par direct native tesseract CLI use karein (zero .so P/Invoke crash)
+            if (RuntimeInformation.IsOSPlatform(OSPlatform.Linux))
+            {
+                return ExtractTextUsingLinuxTesseractCli(imageBytes);
+            }
+
+            // Windows local development ke liye existing Tesseract NuGet engine
             string trainedDataFile = Path.Combine(_tessDataPath, "eng.traineddata");
             if (!File.Exists(trainedDataFile))
             {
@@ -231,6 +240,39 @@ namespace UPI_reciept_validator.Services
             using var page = engine.Process(img);
             return page.GetText() ?? string.Empty;
         }
+
+        private static string ExtractTextUsingLinuxTesseractCli(byte[] imageBytes)
+        {
+            var psi = new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = "tesseract",
+                Arguments = "stdin stdout -l eng --psm 6",
+                RedirectStandardInput = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                UseShellExecute = false,
+                CreateNoWindow = true
+            };
+
+            using var process = System.Diagnostics.Process.Start(psi)
+                ?? throw new InvalidOperationException("Failed to start Linux tesseract CLI process.");
+
+            process.StandardInput.BaseStream.Write(imageBytes, 0, imageBytes.Length);
+            process.StandardInput.BaseStream.Flush();
+            process.StandardInput.Close();
+
+            string output = process.StandardOutput.ReadToEnd();
+            string error = process.StandardError.ReadToEnd();
+            process.WaitForExit();
+
+            if (process.ExitCode != 0 && string.IsNullOrWhiteSpace(output))
+            {
+                throw new InvalidOperationException($"Tesseract CLI failed (exit {process.ExitCode}): {error}");
+            }
+
+            return output ?? string.Empty;
+        }
+
 
         private int ParseAndValidateUpiFields(string text, decimal? expectedAmount, VerifyReceiptResponseDto response)
         {
