@@ -2,33 +2,35 @@ using UPI_reciept_validator.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Add services to the container.
-
+// 1. Services Registration
 builder.Services.AddControllers();
 builder.Services.AddScoped<IReceiptVerificationService, ReceiptVerificationService>();
 
-// Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
+// 2. CORS Policy (Frontend apps ko API access dene ke liye)
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("AllowFrontend", policy =>
+    {
+        policy.AllowAnyOrigin()
+              .AllowAnyHeader()
+              .AllowAnyMethod();
+    });
+});
+
 var app = builder.Build();
 
-// Configure the HTTP request pipeline.
-//if (app.Environment.IsDevelopment())
-//{
-//    app.UseSwagger();
-//    app.UseSwaggerUI();
-//}
-
-// Configure the HTTP request pipeline.
+// 3. HTTP Request Pipeline (Exact Recommended Ordering)
 app.UseSwagger();
 app.UseSwaggerUI(c =>
 {
     c.SwaggerEndpoint("/swagger/v1/swagger.json", "UPI Receipt Validator API v1");
-    c.RoutePrefix = string.Empty; // Root URL (/) par hi Swagger khulega
+    c.RoutePrefix = string.Empty; // Root URL (/) par seedha Swagger khulega
 });
 
-
+app.UseCors("AllowFrontend");
 app.UseAuthorization();
 
 app.MapControllers();
