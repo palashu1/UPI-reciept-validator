@@ -18,13 +18,19 @@ RUN apt-get update && apt-get install -y \
     tesseract-ocr \
     libtesseract-dev \
     libleptonica-dev \
-    && ln -s /usr/lib/x86_64-linux-gnu/liblept.so.5 /usr/lib/x86_64-linux-gnu/libleptonica-1.82.0.so || true \
-    && ln -s /usr/lib/x86_64-linux-gnu/libtesseract.so.5 /usr/lib/x86_64-linux-gnu/libtesseract50.so || true \
     && rm -rf /var/lib/apt/lists/*
 
 COPY --from=build /app/publish .
 COPY tessdata ./tessdata
 
+# Create x64 directory and symlink Linux .so files where Tesseract NuGet expects them
+RUN mkdir -p /app/x64 \
+    && ln -sf $(find /usr/lib -name "liblept.so.*" | head -n 1) /app/x64/libleptonica-1.82.0.so \
+    && ln -sf $(find /usr/lib -name "libtesseract.so.*" | head -n 1) /app/x64/libtesseract50.so \
+    && ln -sf $(find /usr/lib -name "liblept.so.*" | head -n 1) /app/libleptonica-1.82.0.so \
+    && ln -sf $(find /usr/lib -name "libtesseract.so.*" | head -n 1) /app/libtesseract50.so
+
+ENV LD_LIBRARY_PATH="/app:/app/x64:/usr/lib/x86_64-linux-gnu"
 ENV ASPNETCORE_URLS=http://+:8080
 EXPOSE 8080
 
